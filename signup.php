@@ -2,24 +2,29 @@
 session_start();
 
 // 1. 如果已经登录，没必要注册，直接去后台
-if(isset($_SESSION['user'])){
+if (isset($_SESSION['user'])) {
     header("Location: dashboard.php");
     exit();
 }
 
-// 💡 修复 Warning 核心：在最外层初始化变量，确保无论是刚进页面还是提交表单，变量都一定存在
+// 初始化响应变量
 $error = '';
-$success = false;
+$username_val = '';
+$email_val = '';
 
 // 2. 接收注册表单
-if(isset($_POST['username']) && isset($_POST['password'])){
-    $username = $_POST['username'];
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['username'], $_POST['password'])) {
+    $username = trim($_POST['username']);
+    $email = trim($_POST['email'] ?? '');
     $password = $_POST['password'];
     $confirm_password = $_POST['confirm_password'] ?? '';
-    $email = $_POST['email'] ?? ''; // 拿到邮箱（以备后续你要扩展数据库字段）
 
-    // 💡 安全升级：后端二次验证密码是否一致，防止绕过前端 JS
-    if($password !== $confirm_password) {
+    // 💡 记忆输入：用于在表单失败时回填，提升 UX 体验
+    $username_val = $username;
+    $email_val = $email;
+
+    // 后端二次验证密码是否一致
+    if ($password !== $confirm_password) {
         $error = "Passwords do not match!";
     } else {
         try {
@@ -27,33 +32,35 @@ if(isset($_POST['username']) && isset($_POST['password'])){
             $db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 
             // 检查用户名是否已经被占用
-            $checkQuery = "SELECT * FROM users WHERE username = :username";
+            $checkQuery = "SELECT id FROM users WHERE username = :username";
             $stmt = $db->prepare($checkQuery);
             $stmt->execute([':username' => $username]);
             
-            if($stmt->rowCount() > 0){
-                // 💡 修复：不要用 header 乱跳文件了，直接给 $error 赋值，让本页 HTML 渲染出来
+            if ($stmt->fetch()) {
                 $error = "Username already exists!";
             } else {
                 // 将明文密码转化为哈希密文
                 $hashedPassword = password_hash($password, PASSWORD_DEFAULT);
 
-                // 💡 注意：如果你以后在数据库增加 email 列，这里可以改为: INSERT INTO users (username, password, email)...
-                $insertQuery = "INSERT INTO users (username,email , password) VALUES (:username, :email, :password)";
+                // 执行写入（这里通常可以把公共注册用户的 role 默认设为 'user'）
+                $insertQuery = "INSERT INTO users (username, email, password, role) VALUES (:username, :email, :password, 'user')";
                 $insertStmt = $db->prepare($insertQuery);
+                
+                // 💡 修复：补上了 :email 后面遗漏的逗号
                 $insertStmt->execute([
                     ':username' => $username,
-                    ':email' => $email
+                    ':email'    => $email,
                     ':password' => $hashedPassword
                 ]);
 
-                // 💡 顺应注册流：注册成功直接安全跳到登录页，并在 URL 后面带上成功标记
+                // 顺应注册流：注册成功直接安全跳到登录页
                 header("Location: login-form.php?success=1");
                 exit();
             }
 
         } catch (PDOException $e) {
-            $error = "Database error: " . $e->getMessage();
+            // 生产环境下建议记录到日志，这里转义输出防止潜在的路径泄露
+            $error = "Database error occurred. Please try again later.";
         }
     }
 }
@@ -90,11 +97,9 @@ if(isset($_POST['username']) && isset($_POST['password'])){
             <!-- 动态提示错误 -->
             <?php if(!empty($error)): ?>
                 <div class="bg-rose-50 text-rose-600 p-3 rounded-xl text-xs text-center font-bold border border-rose-100">
-                    <i class="fa-solid fa-circle-exclamation mr-1"></i> <?php echo $error; ?>
+                    <i class="fa-solid fa-circle-exclamation mr-1"></i> <?php echo htmlspecialchars($error); ?>
                 </div>
             <?php endif; ?>
-
-            <!-- 💡 提示：因为成功后直接去了 login-form.php，这个页面不再需要放隐藏的 success 提示框了 -->
 
             <!-- Username 输入框 -->
             <div>
@@ -103,7 +108,10 @@ if(isset($_POST['username']) && isset($_POST['password'])){
                     <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-gray-400">
                         <i class="fa-regular fa-user text-sm"></i>
                     </div>
-                    <input type="text" id="username" name="username" required placeholder="johndoe123" class="w-full pl-10 pr-4 py-2.5 bg-gray-50 border border-gray-200 rounded-lg text-sm text-gray-900 focus:outline-hidden focus:border-indigo-600 focus:bg-white focus:ring-4 focus:ring-indigo-100 transition">
+                    <!-- 💡 优化：回填输入的用户名 -->
+                    <input type="text" id="username" name="username" required placeholder="johndoe123" 
+                        value="<?= htmlspecialchars($username_val); ?>"
+                        class="w-full pl-10 pr-4 py-2.5 bg-gray-50 border border-gray-200 rounded-lg text-sm text-gray-900 focus:outline-none focus:border-indigo-600 focus:bg-white focus:ring-4 focus:ring-indigo-100 transition">
                 </div>
             </div>
 
@@ -114,7 +122,10 @@ if(isset($_POST['username']) && isset($_POST['password'])){
                     <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-gray-400">
                         <i class="fa-regular fa-envelope text-sm"></i>
                     </div>
-                    <input type="email" id="email" name="email" required placeholder="moviegoer@example.com" class="w-full pl-10 pr-4 py-2.5 bg-gray-50 border border-gray-200 rounded-lg text-sm text-gray-900 focus:outline-hidden focus:border-indigo-600 focus:bg-white focus:ring-4 focus:ring-indigo-100 transition">
+                    <!-- 💡 优化：回填输入的邮箱 -->
+                    <input type="email" id="email" name="email" required placeholder="moviegoer@example.com" 
+                        value="<?= htmlspecialchars($email_val); ?>"
+                        class="w-full pl-10 pr-4 py-2.5 bg-gray-50 border border-gray-200 rounded-lg text-sm text-gray-900 focus:outline-none focus:border-indigo-600 focus:bg-white focus:ring-4 focus:ring-indigo-100 transition">
                 </div>
             </div>
 
@@ -125,7 +136,7 @@ if(isset($_POST['username']) && isset($_POST['password'])){
                     <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-gray-400">
                         <i class="fa-solid fa-lock text-sm"></i>
                     </div>
-                    <input type="password" id="password" name="password" required placeholder="••••••••" class="w-full pl-10 pr-4 py-2.5 bg-gray-50 border border-gray-200 rounded-lg text-sm text-gray-900 focus:outline-hidden focus:border-indigo-600 focus:bg-white focus:ring-4 focus:ring-indigo-100 transition">
+                    <input type="password" id="password" name="password" required placeholder="••••••••" class="w-full pl-10 pr-4 py-2.5 bg-gray-50 border border-gray-200 rounded-lg text-sm text-gray-900 focus:outline-none focus:border-indigo-600 focus:bg-white focus:ring-4 focus:ring-indigo-100 transition">
                 </div>
             </div>
 
@@ -136,7 +147,7 @@ if(isset($_POST['username']) && isset($_POST['password'])){
                     <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-gray-400">
                         <i class="fa-solid fa-lock text-sm"></i>
                     </div>
-                    <input type="password" id="confirm_password" name="confirm_password" required placeholder="••••••••" class="w-full pl-10 pr-4 py-2.5 bg-gray-50 border border-gray-200 rounded-lg text-sm text-gray-900 focus:outline-hidden focus:border-indigo-600 focus:bg-white focus:ring-4 focus:ring-indigo-100 transition">
+                    <input type="password" id="confirm_password" name="confirm_password" required placeholder="••••••••" class="w-full pl-10 pr-4 py-2.5 bg-gray-50 border border-gray-200 rounded-lg text-sm text-gray-900 focus:outline-none focus:border-indigo-600 focus:bg-white focus:ring-4 focus:ring-indigo-100 transition">
                 </div>
                 <p id="password-error" class="text-[10px] text-red-500 mt-1 hidden font-semibold">Passwords do not match!</p>
             </div>
@@ -163,7 +174,7 @@ if(isset($_POST['username']) && isset($_POST['password'])){
 
         form.addEventListener('submit', function(e) {
             if (password.value !== confirmPassword.value) {
-                e.preventDefault(); // 阻止表单提交
+                e.preventDefault(); 
                 errorMsg.classList.remove('hidden');
                 confirmPassword.classList.add('border-red-500', 'ring-1', 'ring-red-200');
             } else {

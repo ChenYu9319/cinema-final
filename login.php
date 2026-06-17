@@ -2,61 +2,49 @@
 session_start();
 
 // 1. 如果已经登录，直接进后台主页
-if(isset($_SESSION['user'])){
+if (isset($_SESSION['user'])) {
     header("Location: dashboard.php");
     exit();
 }
 
-$username = isset($_POST['username']) ? $_POST['username'] : null;
-$password = isset($_POST['password']) ? $_POST['password'] : null;
+// 2. 严格判定是否为表单 POST 提交且参数齐全
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['username'], $_POST['password'])) {
+    $username = $_POST['username'];
+    $password = $_POST['password'];
 
-// 2. 接收前端表单发送过来的 username 和 password
-if(isset($_POST['username'])){
+    // 干净连接数据库（不带 try-catch，让系统级配置去接管异常）
+    $db = new PDO("mysql:host=localhost;dbname=cinema", "root", "");
+    $db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 
-    try {
-        // 连接数据库
-        $db = new PDO("mysql:host=localhost;dbname=cinema", "root", "");
-        // 设置 PDO 错误模式为异常，方便捕获而非直接崩溃泄露路径
-        $db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+    // 预处理查询单条数据
+    $stmt = $db->prepare("SELECT * FROM users WHERE username = ?");
+    $stmt->execute([$username]);
+    $user = $stmt->fetch(PDO::FETCH_ASSOC); // 直接拿一维数组，查不到则返回 false
 
-        // 使用 username 进行安全预处理查询
-        $query = "SELECT * FROM users WHERE username = :username";
-        $stmt = $db->prepare($query);
-        $stmt->execute([':username' => $username]);
-        $users = $stmt->fetchAll();
+    // 💡 修复：补齐 60 位标准 Bcrypt 伪哈希，让时间差防御真正生效
+    $dummy_hash = '$2y$10$abcdefghijklmnopqrstuvwxyzA1B2C3D4E5F6G7H8I9J0K1L2M3N';
+    $db_password = $user ? $user['password'] : $dummy_hash;
 
-        // 💡 优化：时间差防御。如果用户不存在，虚构一个假的哈希进行比对，消耗掉相同的时间
-        $userExists = count($users) > 0;
-        $dbPassword = $userExists ? $users[0]['password'] : '$2y$10$abcdefghijklmnopqrstuv'; 
+    // 3. 验证密码与用户存在性
+    if (password_verify($password, $db_password) && $user) {
+        
+        // 防御会话固定漏洞
+        session_regenerate_id(true);
 
-        // 验证密码
-        if(password_verify($password, $dbPassword) && $userExists){
-            
-            // 💡 修复漏洞 1：防御会话固定漏洞！登录成功瞬间销毁旧 ID，生成全新的 Session ID
-            session_regenerate_id(true);
+        // 擦除敏感数据，保护 Session 内存安全
+        unset($user['password']); 
+        $_SESSION['user'] = $user;
 
-            // 💡 修复漏洞 3：擦除敏感数据。保护 Session 内存安全，不存放密码哈希
-            $userData = $users[0];
-            unset($userData['password']); 
-
-            $_SESSION['user'] = $userData;
-            header("Location: dashboard.php");
-            exit();
-        } else {
-            // 失败则带上 error 参数弹回登录页
-            header("Location: login-form.php?error=1");
-            exit();
-        }
-
-    } catch (PDOException $e) {
-        // 💡 修复漏洞 4：捕获异常，防止直接在前端打印出数据库账号密码和路径
-        // 实际开发中可以记录到 error_log，给前端展示一个模糊的错误提示即可
-        header("Location: login-form.php?error=1");
+        header("Location: dashboard.php");
         exit();
     }
+
+    // 统一失败出口（无论是密码错还是用户不存在，表现完全一致）
+    header("Location: login-form.php?error=1");
+    exit();
 }
 
-// 如果不是 POST 提交，直接退回登录页
+// 非 POST 非法访问，直接退回
 header("Location: login-form.php");
 exit();
 ?>

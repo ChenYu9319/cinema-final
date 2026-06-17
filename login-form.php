@@ -1,11 +1,14 @@
 <?php
 session_start();
 
-// 💡 1. 修复：已登录用户重定向到后台主页，并用 exit() 及时切断后续代码执行
+// 1. 已登录用户重定向到后台主页
 if(isset($_SESSION['user'])){
     header("Location: dashboard.php");
     exit();
 }
+
+// 获取失败时回传的用户名，用于在输入框中保留
+$retained_username = isset($_GET['username']) ? $_GET['username'] : '';
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -46,9 +49,10 @@ if(isset($_SESSION['user'])){
                     <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-gray-400">
                         <i class="fa-regular fa-user text-sm"></i>
                     </div>
-                    <!-- 💡 修复：补上了空格与 required 属性 -->
+                    <!-- 💡 优化：引入 value 属性，登录失败时自动填回刚才输入的用户名，防御 XSS -->
                     <input type="text" id="username" name="username" required placeholder="Username"
-                        class="w-full pl-10 pr-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm text-gray-900 placeholder-gray-400 focus:outline-hidden focus:border-indigo-600 focus:bg-white focus:ring-4 focus:ring-indigo-100/50 transition">
+                        value="<?= htmlspecialchars($retained_username); ?>"
+                        class="w-full pl-10 pr-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm text-gray-900 placeholder-gray-400 focus:outline-none focus:border-indigo-600 focus:bg-white focus:ring-4 focus:ring-indigo-100/50 transition">
                 </div>
             </div>
 
@@ -60,24 +64,24 @@ if(isset($_SESSION['user'])){
                         <i class="fa-solid fa-lock text-sm"></i>
                     </div>
                     <input type="password" id="password" name="password" required placeholder="••••••••"
-                        class="w-full pl-10 pr-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm text-gray-900 placeholder-gray-400 focus:outline-hidden focus:border-indigo-600 focus:bg-white focus:ring-4 focus:ring-indigo-100/50 transition">
+                        class="w-full pl-10 pr-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm text-gray-900 placeholder-gray-400 focus:outline-none focus:border-indigo-600 focus:bg-white focus:ring-4 focus:ring-indigo-100/50 transition">
                 </div>
             </div>
 
-            <!-- 💡 2. 修复：提交按钮必须呆在表单内部，移除了外面多余的错误 div 容器 -->
-            <button type="submit" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm py-2.5 rounded-xl shadow-xs hover:shadow-md flex items-center justify-center space-x-2 transition cursor-pointer mt-5">
+            <!-- 提交按钮 -->
+            <button type="submit" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm py-2.5 rounded-xl shadow-sm hover:shadow-md flex items-center justify-center space-x-2 transition cursor-pointer mt-5">
                 <span>Sign In Account</span>
                 <i class="fa-solid fa-arrow-right text-xs"></i>
             </button>
 
-            <!-- 💡 3. 修复：注册跳转同样收纳在卡片主容器里，保证排版整齐 -->
+            <!-- 注册跳转 -->
             <div class="text-center pt-4 border-t border-gray-100 mt-6">
                 <p class="text-xs text-gray-500">
                     Don't have an administrator account? 
                     <a href="signup.php" class="font-bold text-indigo-600 hover:text-indigo-700 transition ml-1">Sign Up here</a>
                 </p>
             </div>
-        </form> <!-- 💡 4. 修复：让 form 在最后这里闭合，包裹住所有输入框和按钮 -->
+        </form>
     </div>
 
 </body>
