@@ -27,15 +27,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['username'], $_POST['p
     if ($password !== $confirm_password) {
         $error = "Passwords do not match!";
     } else {
-        try {
-            $db = new PDO("mysql:host=localhost;dbname=cinema", "root", "");
-            $db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+        // ⚡ 去掉 try-catch，改用 SILENT 静默机制处理数据库错误
+        $db = new PDO("mysql:host=localhost;dbname=cinema", "root", "");
+        $db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_SILENT);
 
-            // 检查用户名是否已经被占用
-            $checkQuery = "SELECT id FROM users WHERE username = :username";
-            $stmt = $db->prepare($checkQuery);
-            $stmt->execute([':username' => $username]);
-            
+        // 检查用户名是否已经被占用
+        $checkQuery = "SELECT id FROM users WHERE username = :username";
+        $stmt = $db->prepare($checkQuery);
+        
+        if ($stmt->execute([':username' => $username])) {
             if ($stmt->fetch()) {
                 $error = "Username already exists!";
             } else {
@@ -46,21 +46,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['username'], $_POST['p
                 $insertQuery = "INSERT INTO users (username, email, password, role) VALUES (:username, :email, :password, 'user')";
                 $insertStmt = $db->prepare($insertQuery);
                 
-                // 💡 修复：补上了 :email 后面遗漏的逗号
-                $insertStmt->execute([
+                if ($insertStmt->execute([
                     ':username' => $username,
                     ':email'    => $email,
                     ':password' => $hashedPassword
-                ]);
-
-                // 顺应注册流：注册成功直接安全跳到登录页
-                header("Location: login-form.php?success=1");
-                exit();
+                ])) {
+                    // 顺应注册流：注册成功直接安全跳到登录页
+                    header("Location: login-form.php?success=1");
+                    exit();
+                } else {
+                    // 捕获插入时的数据库错误
+                    $err = $insertStmt->errorInfo();
+                    $error = "Failed to create account: " . $err[2];
+                }
             }
-
-        } catch (PDOException $e) {
-            // 生产环境下建议记录到日志，这里转义输出防止潜在的路径泄露
-            $error = "Database error occurred. Please try again later.";
+        } else {
+            // 捕获查询时的数据库错误
+            $err = $stmt->errorInfo();
+            $error = "Database query error: " . $err[2];
         }
     }
 }
@@ -94,42 +97,36 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['username'], $_POST['p
 
         <form action="" method="POST" class="p-6 sm:p-8 space-y-4">
             
-            <!-- 动态提示错误 -->
             <?php if(!empty($error)): ?>
                 <div class="bg-rose-50 text-rose-600 p-3 rounded-xl text-xs text-center font-bold border border-rose-100">
                     <i class="fa-solid fa-circle-exclamation mr-1"></i> <?php echo htmlspecialchars($error); ?>
                 </div>
             <?php endif; ?>
 
-            <!-- Username 输入框 -->
             <div>
                 <label for="username" class="block text-xs font-bold uppercase tracking-wider text-gray-500 mb-1.5">Username</label>
                 <div class="relative">
                     <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-gray-400">
                         <i class="fa-regular fa-user text-sm"></i>
                     </div>
-                    <!-- 💡 优化：回填输入的用户名 -->
                     <input type="text" id="username" name="username" required placeholder="johndoe123" 
                         value="<?= htmlspecialchars($username_val); ?>"
                         class="w-full pl-10 pr-4 py-2.5 bg-gray-50 border border-gray-200 rounded-lg text-sm text-gray-900 focus:outline-none focus:border-indigo-600 focus:bg-white focus:ring-4 focus:ring-indigo-100 transition">
                 </div>
             </div>
 
-            <!-- Email Address -->
             <div>
                 <label for="email" class="block text-xs font-bold uppercase tracking-wider text-gray-500 mb-1.5">Email Address</label>
                 <div class="relative">
                     <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-gray-400">
                         <i class="fa-regular fa-envelope text-sm"></i>
                     </div>
-                    <!-- 💡 优化：回填输入的邮箱 -->
                     <input type="email" id="email" name="email" required placeholder="moviegoer@example.com" 
                         value="<?= htmlspecialchars($email_val); ?>"
                         class="w-full pl-10 pr-4 py-2.5 bg-gray-50 border border-gray-200 rounded-lg text-sm text-gray-900 focus:outline-none focus:border-indigo-600 focus:bg-white focus:ring-4 focus:ring-indigo-100 transition">
                 </div>
             </div>
 
-            <!-- Password -->
             <div>
                 <label for="password" class="block text-xs font-bold uppercase tracking-wider text-gray-500 mb-1.5">Password</label>
                 <div class="relative">
@@ -140,7 +137,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['username'], $_POST['p
                 </div>
             </div>
 
-            <!-- Confirm Password -->
             <div>
                 <label for="confirm_password" class="block text-xs font-bold uppercase tracking-wider text-gray-500 mb-1.5">Confirm Password</label>
                 <div class="relative">

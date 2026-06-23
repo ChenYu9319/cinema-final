@@ -10,7 +10,7 @@ if (!isset($_SESSION['user'])) {
 // 定义未声明的变量 $current_role，避免下方导航栏和页面判断报错
 $current_role = $_SESSION['user']['role'] ?? 'user';
 
-// 2. 数据库连接 (使用 SILENT 模式手动处理错误)
+// 2. 数据库连接 
 $db = new PDO("mysql:host=localhost;dbname=cinema", "root", "");
 $db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_SILENT);
 

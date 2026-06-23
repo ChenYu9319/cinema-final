@@ -15,7 +15,7 @@ if (!$id) {
     exit();
 }
 
-// 3. 数据库连接 (SILENT 模式)
+// 3. 数据库连接 
 $db = new PDO("mysql:host=localhost;dbname=cinema", "root", "");
 $db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_SILENT);
 

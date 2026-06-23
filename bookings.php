@@ -18,7 +18,7 @@ $db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 
 // ================= 3. 处理用户预订和退订的提交动作 (POST) =================
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    // 动作 A：普通用户点击“预订”
+    // 普通用户点击“预订”
     if (isset($_POST['action']) && $_POST['action'] === 'create_booking') {
         $schedule_id = $_POST['schedule_id'] ?? 0;
         if ($schedule_id > 0 && $current_user_id > 0) {
@@ -30,7 +30,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         exit();
     }
 
-    // 动作 B：点击“取消订单/退订”
+    // 点击“取消订单/退订”
     if (isset($_POST['action']) && $_POST['action'] === 'cancel_booking') {
         $booking_id = $_POST['booking_id'] ?? 0;
         if ($current_role === 'admin') {

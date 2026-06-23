@@ -10,7 +10,7 @@ if (!isset($_SESSION['user'])) {
 $admin_name = $_SESSION['user']['username'] ?? 'Admin';
 $admin_email = $_SESSION['user']['email'] ?? 'admin@cinema.com';
 
-// ================= 2. 数据库直接连接与查询 (不使用 try-catch) =================
+// ================= 2. 数据库直接连接与查询  =================
 $db = new PDO("mysql:host=localhost;dbname=cinema", "root", "");
 $db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 

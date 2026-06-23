@@ -12,7 +12,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['username'], $_POST['p
     $username = $_POST['username'];
     $password = $_POST['password'];
 
-    // 干净连接数据库（不带 try-catch，让系统级配置去接管异常）
+    // 干净连接数据库（
     $db = new PDO("mysql:host=localhost;dbname=cinema", "root", "");
     $db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 
@@ -21,7 +21,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['username'], $_POST['p
     $stmt->execute([$username]);
     $user = $stmt->fetch(PDO::FETCH_ASSOC); // 直接拿一维数组，查不到则返回 false
 
-    // 💡 修复：补齐 60 位标准 Bcrypt 伪哈希，让时间差防御真正生效
     $dummy_hash = '$2y$10$abcdefghijklmnopqrstuvwxyzA1B2C3D4E5F6G7H8I9J0K1L2M3N';
     $db_password = $user ? $user['password'] : $dummy_hash;
 

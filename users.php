@@ -7,7 +7,6 @@ if (!isset($_SESSION['user']) || ($_SESSION['user']['role'] ?? '') !== 'admin') 
     exit();
 }
 
-// ================= 2. 数据库连接与用户列表读取（无 try-catch） =================
 $db = new PDO("mysql:host=localhost;dbname=cinema", "root", "");
 $db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 

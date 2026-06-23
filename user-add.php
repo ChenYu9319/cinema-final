@@ -7,7 +7,7 @@ if (!isset($_SESSION['user']) || ($_SESSION['user']['role'] ?? '') !== 'admin') 
     exit();
 }
 
-// ================= 2. 数据库安全插入（无 try-catch） =================
+// ================= 2. 数据库安全插入 =================
 $db = new PDO("mysql:host=localhost;dbname=cinema", "root", "");
 $db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 
